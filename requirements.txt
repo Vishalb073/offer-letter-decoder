@@ -1,0 +1,9 @@
+fastapi>=0.170,<1
+uvicorn>=0.55,<1
+python-multipart>=0.0.36,<1
+pymupdf>=2.3,<3
+pydantic>=2.13,<3
+
+# tests
+pytest>=9,<10
+httpx>=0.29,<1

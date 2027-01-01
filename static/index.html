@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Offer Letter Decoder</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --page: #f4f6f6;  --surface: #ffffff;  --sunken: #eaeeee;
+    --ink: #14201f;   --soft: #51605e;     --line: #d3dbda;  --field: #7d8c8a;
+    --accent: #0a6b5d;  --on-accent: #ffffff;  --accent-soft: #d5e9e5;
+    --high: #a3221c;  --high-soft: #fbe4e1;  --warning: #7a4b00;  --warning-soft: #fbecce;
+    /* bar: accent = reaches the bank, blues = never part of monthly pay, warm colours = taken from pay */
+    --benefits: #3565b8;  --variable: #7fa3e4;  --joining: #1f3f7a;
+    --pf: #9c5a00;  --pt: #dc9a2e;  --tax: #b8472a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #101615;  --surface: #19211f;  --sunken: #232d2b;
+      --ink: #e8efed;   --soft: #a5b4b1;     --line: #33403d;  --field: #7f918d;
+      --accent: #4cc3ac;  --on-accent: #06231e;  --accent-soft: #1d3d37;
+      --high: #ffb0a8;  --high-soft: #4a1f1c;  --warning: #f4cb83;  --warning-soft: #42300f;
+      --benefits: #4a7bd0;  --variable: #9dbcf0;  --joining: #2f569e;
+      --pf: #c07a1c;  --pt: #f0c070;  --tax: #c9583a;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main, header, footer { max-width: 54rem; margin: 0 auto; padding: 0 1.25rem; }
+  header { padding-top: 2.5rem; }
+  h1 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 .4rem; }
+  h2 { font-size: 1.25rem; line-height: 1.3; letter-spacing: -.01em; margin: 0 0 .9rem; }
+  h3 { font-size: 1rem; margin: 0 0 .2rem; }
+  p { margin: 0 0 .75rem; }
+  h2:focus { outline: none; }
+  .soft { color: var(--soft); }
+  .small { font-size: .875rem; }
+  .number { font-variant-numeric: tabular-nums; }
+  section { margin-top: 2.75rem; }
+  .hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+  button, .button {
+    display: inline-block; font: inherit; font-weight: 600; padding: .65rem 1.25rem; min-height: 2.75rem;
+    border: 1px solid var(--accent); border-radius: .5rem; background: var(--accent); color: var(--on-accent); cursor: pointer;
+  }
+  button:hover, .button:hover { filter: brightness(1.1); }
+  button:disabled { opacity: .55; cursor: default; }
+
+  /* upload */
+  .drop {
+    margin-top: 1.5rem; padding: 2.25rem 1.5rem; background: var(--surface);
+    border: 2px dashed var(--field); border-radius: .75rem; text-align: center;
+  }
+  .drop.over { border-color: var(--accent); border-style: solid; background: var(--accent-soft); }
+  .drop p { margin: .75rem 0 0; }
+  .drop.done { padding: .9rem 1.1rem; border: 1px solid var(--line); display: flex; gap: .75rem 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; text-align: left; }
+  .drop.done p { margin: 0; order: -1; flex: 1 1 14rem; overflow-wrap: anywhere; }
+  .drop.done .button { background: transparent; color: var(--accent); }
+  .drop.done .limits { display: none; }
+  #file:focus-visible + .button { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .loading { display: flex; align-items: center; gap: .75rem; margin-top: 1.25rem; }
+  .spinner { width: 1.25rem; height: 1.25rem; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn 1s linear infinite; }
+  @keyframes turn { to { transform: rotate(1turn); } }
+  .problem { margin-top: 1.25rem; padding: .9rem 1.1rem; border-radius: .5rem; background: var(--high-soft); color: var(--high); font-weight: 600; }
+
+  /* the comparison */
+  .offer { margin-bottom: 1rem; overflow-wrap: anywhere; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; overflow: hidden; }
+  .compare { display: grid; grid-template-columns: 2fr 3fr; }
+  .compare > div { padding: 1.5rem 1.75rem; }
+  .compare p { margin: 0; }
+  .compare .figure { line-height: 1.15; letter-spacing: -.03em; font-weight: 650; white-space: nowrap; }
+  .expect .figure { font-size: clamp(1.6rem, 4vw, 2.1rem); color: var(--soft); margin: .7rem 0 .25rem; }
+  .bank { background: var(--accent); color: var(--on-accent); }
+  .bank .figure { font-size: clamp(2.4rem, 8vw, 4rem); }
+  .gap { padding: 1.4rem 1.75rem 0; margin: 0; font-size: 1.0625rem; }
+  .bar { display: flex; gap: 2px; height: 1.75rem; margin: 1rem 1.75rem 0; }
+  .bar span { min-width: 3px; flex-basis: 0; }
+  .bar span:first-child { border-radius: 4px 0 0 4px; }
+  .bar span:last-child { border-radius: 0 4px 4px 0; }
+  .bar.pointing span:not(.on) { opacity: .3; }
+  .ledger { width: 100%; border-collapse: collapse; margin: .75rem 0 1rem; }
+  .ledger th, .ledger td { padding: .5rem 1.75rem; text-align: left; font-weight: 400; vertical-align: top; }
+  .ledger td { text-align: right; white-space: nowrap; padding-left: 0; }
+  .ledger tr + tr > * { border-top: 1px solid var(--line); }
+  .ledger .total > * { font-weight: 650; }
+  .ledger th span { display: block; }
+  .key { position: relative; padding-left: 1.5rem; }
+  .key i { position: absolute; left: 0; top: .4em; width: .8rem; height: .8rem; border-radius: 3px; }
+
+  .stated-pay { margin-bottom: 1rem; }
+  .stated-pay .ledger .small { font-weight: 400; }
+  .stated-pay h3 { padding: 1.1rem 1.75rem; }
+  .stated-pay .compare { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .stated-pay .bank .figure { font-size: clamp(2rem, 6vw, 2.75rem); }
+  .stated-pay .ledger { margin: .25rem 0; }
+  .stated-pay blockquote { margin: .5rem 1.75rem 1.5rem; }
+  .review { padding: 1.5rem 1.75rem; border-radius: .75rem; background: var(--warning-soft); color: var(--ink); }
+  .review p:last-child { margin: 0; }
+
+  /* flags */
+  .flags { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+  .flag { background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; padding: 1.25rem 1.5rem; display: grid; grid-template-columns: 7rem 1fr; gap: .5rem 1.25rem; }
+  .flag > div { min-width: 0; }
+  .flag p { margin: 0; }
+  .severity { justify-self: start; align-self: start; padding: .15rem .6rem; border-radius: .35rem; font-size: .875rem; font-weight: 650; background: var(--sunken); }
+  .severity.high { background: var(--high-soft); color: var(--high); }
+  .severity.warning { background: var(--warning-soft); color: var(--warning); }
+  blockquote { margin: .8rem 0 0; padding: .8rem 1rem; background: var(--sunken); border-radius: .5rem; overflow-wrap: anywhere; }
+  blockquote footer { all: unset; display: block; margin-top: .35rem; font-size: .875rem; color: var(--soft); }
+
+  .notes ul { margin: 0; padding-left: 1.2rem; max-width: 44rem; }
+  .notes li { margin-bottom: .5rem; overflow-wrap: anywhere; }
+  .notes h3 { margin: 1rem 0 .4rem; }
+
+  /* form */
+  details { background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; }
+  summary { padding: 1.1rem 1.5rem; font-weight: 650; cursor: pointer; border-radius: .75rem; }
+  summary span { display: block; font-weight: 400; margin-left: 1.1rem; }
+  form { padding: .25rem 1.5rem 1.5rem; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.25rem 1.75rem; margin: 1.25rem 0; }
+  label { display: block; font-weight: 600; }
+  .input { display: flex; align-items: center; margin: .3rem 0 .25rem; border: 1px solid var(--field); border-radius: .5rem; background: var(--page); }
+  .input:focus-within { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .input span { padding: 0 .75rem; color: var(--soft); white-space: nowrap; }
+  .input input { flex: 1; min-width: 0; font: inherit; font-variant-numeric: tabular-nums; color: inherit; background: none; border: 0; padding: .6rem 0; outline: none; }
+  .input.wrong { border-color: var(--high); }
+  .field-error { color: var(--high); font-weight: 600; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; }
+  .actions p { margin: 0; }
+  body > footer { padding-top: 2.75rem; padding-bottom: 3rem; }
+
+  @media (max-width: 40rem) {
+    header { padding-top: 1.5rem; }
+    main, header, body > footer { padding-left: 1rem; padding-right: 1rem; }
+    section { margin-top: 2.25rem; }
+    .compare { grid-template-columns: 1fr; }
+    .compare > div { padding: 1.1rem 1.15rem; }
+    .expect .figure { margin: 0; }
+    .gap { padding: 1.15rem 1.15rem 0; }
+    .bar { margin: 1rem 1.15rem 0; }
+    .ledger th { padding-left: 1.15rem; padding-right: .75rem; }
+    .ledger td { padding-right: 1.15rem; }
+    .flag { grid-template-columns: 1fr; padding: 1.1rem 1.15rem; }
+    form, summary { padding-left: 1.15rem; padding-right: 1.15rem; }
+    .review { padding: 1.15rem; }
+    .stated-pay h3 { padding: 1rem 1.15rem; }
+    .stated-pay blockquote { margin: .5rem 1.15rem 1.15rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 4s; } }
+  @media (forced-colors: active) { .bar span, .key i { forced-color-adjust: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Offer Letter Decoder</h1>
+  <p class="soft">See what your offer pays into your bank each month, and which clauses to ask about before you sign.</p>
+</header>
+
+<main>
+  <div class="drop" id="drop">
+    <input class="hidden-text" type="file" id="file" accept="application/pdf,.pdf" aria-describedby="limits">
+    <label class="button" for="file" id="file-label">Choose your offer letter</label>
+    <p id="file-text">or drop the PDF here</p>
+    <p class="limits small soft" id="limits">One text PDF, up to 5 MB and 30 pages. It is read in memory and not saved.</p>
+  </div>
+  <div class="loading" id="loading" hidden><div class="spinner"></div><span id="loading-text"></span></div>
+  <p class="hidden-text" id="status" role="status" aria-live="polite"></p>
+  <div id="upload-problem" role="alert"></div>
+
+  <section id="answer" hidden aria-labelledby="answer-title">
+    <h2 id="answer-title" tabindex="-1"></h2>
+    <p class="offer soft" id="offer"></p>
+    <div class="review" id="review" hidden>
+      <p>Some salary figures are missing, unclear or do not add up, so we have not guessed your in-hand pay.</p>
+      <p>Read the notes below, correct the yearly figures in the form, then press Calculate.</p>
+    </div>
+    <div id="stated" hidden></div>
+    <div class="panel" id="money" hidden>
+      <div class="compare">
+        <div class="expect"><p>What you might expect</p><p class="figure number" id="expected"></p><p class="small soft">a month (CTC / 12)</p></div>
+        <div class="bank"><p>What reaches your bank</p><p class="figure number" id="in-hand"></p><p class="small">a month, in hand</p></div>
+      </div>
+      <p class="gap" id="gap"></p>
+      <div class="bar" id="bar" aria-hidden="true"></div>
+      <table class="ledger">
+        <caption class="hidden-text">How the monthly figure is worked out</caption>
+        <tbody id="ledger"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="flag-section" hidden aria-labelledby="flags-title">
+    <h2 id="flags-title">Clauses and pay to ask about</h2>
+    <ul class="flags" id="flags"></ul>
+    <p id="no-flags"></p>
+  </section>
+
+  <section class="notes" id="note-section" hidden aria-labelledby="notes-title">
+    <h2 id="notes-title">Good to know</h2>
+    <ul id="notes"></ul>
+    <div id="letter-notes-box"><h3>Noted when we first read your letter</h3><ul id="letter-notes"></ul></div>
+  </section>
+
+  <section id="form-section" aria-label="Salary figures">
+    <details id="figures">
+      <summary>Yearly salary figures<span class="small soft" id="form-hint">No PDF at hand? Type the figures yourself.</span></summary>
+      <form id="form" novalidate>
+        <p class="soft">Enter every amount in rupees <strong>for a full year</strong>. If your letter shows a monthly amount, multiply it by 12.</p>
+        <div class="fields" id="fields"></div>
+        <div class="actions"><button id="calculate">Calculate</button><p class="small soft" id="changed" hidden>The figures changed. Recalculate to update the result.</p></div>
+        <div id="form-problem" role="alert"></div>
+      </form>
+    </details>
+  </section>
+</main>
+
+<footer class="small soft">
+  This is an estimate, not tax or legal advice. It uses the new tax regime for FY 2026-27 and Karnataka professional tax.
+</footer>
+
+<script>
+"use strict";
+
+const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_AMOUNT = 1_000_000_000;
+const ROUNDING = 2;  // each part is rounded to a rupee, so a sum can be a rupee or two off
+
+const FIELDS = [
+  { name: "ctc", label: "Total CTC", required: true },
+  { name: "basic", label: "Basic pay", required: true },
+  { name: "hra", label: "House rent allowance (HRA)" },
+  { name: "special", label: "Special allowance" },
+  { name: "other", label: "Other allowances", hint: "Travel, food, phone, LTA and similar." },
+  { name: "employer_pf", label: "Employer PF", hint: "The part the company pays." },
+  { name: "gratuity", label: "Gratuity" },
+  { name: "insurance", label: "Insurance" },
+  { name: "variable", label: "Variable pay or bonus", hint: "The full amount for a year." },
+  { name: "joining_bonus", label: "Joining bonus", unit: "one time", hint: "Paid once. Do not multiply it by 12." },
+  { name: "employee_pf", label: "Your own PF", hint: "Leave blank to estimate. Enter 0 if the job has no PF." },
+];
+const SEVERITY = { high: "High risk", warning: "Warning", info: "Info" };
+// Notes about the first figures. After the user has corrected them and calculated, they no longer apply.
+const SETTLED = /^(The salary parts add up to|Please check the salary figures before)/;
+const FLAG_TITLES = { bond: "Bond or repayment", notice: "Notice period", variable: "Variable pay", relocation: "Transfer or relocation" };
+
+const byId = (id) => document.getElementById(id);
+let letter = null;    // the last /decode answer, or null if the figures were typed in
+let request = null;   // the running request, so that a newer one can cancel it
+
+// ---------- small helpers ----------
+
+function rupees(amount) {
+  return "₹" + amount.toLocaleString("en-IN");
+}
+
+// Makes an element. Text always goes in with textContent, so a letter can never add HTML to the page.
+function make(tag, text = "", className = "") {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  element.className = className;
+  return element;
+}
+
+function showProblem(id, text) {
+  byId(id).replaceChildren(...(text ? [make("p", text, "problem")] : []));
+}
+
+// ---------- talking to the server ----------
+
+// Gives the answer, or throws an Error with a sentence that can be shown to the user.
+async function send(url, options) {
+  request?.abort();
+  const mine = request = new AbortController();
+  let response, body;
+  try {
+    response = await fetch(url, { ...options, method: "POST", signal: mine.signal });
+  } catch (error) {
+    if (mine.signal.aborted) throw error;
+    throw new Error("We could not reach the app. Check that it is still running, then try again.");
+  }
+  try {
+    body = await response.json();
+  } catch (error) {
+    if (mine.signal.aborted) throw error;
+    throw new Error("The app gave an answer we could not read. Please try again.");
+  }
+  if (!response.ok) {
+    throw new Error(typeof body.detail === "string" ? body.detail : "Something went wrong. Please try again.");
+  }
+  return body;
+}
+
+function setLoading(text) {
+  byId("loading").hidden = !text;
+  byId("loading-text").textContent = text;
+  byId("status").textContent = text;
+  byId("calculate").disabled = Boolean(text);
+}
+
+async function decodeFile(file) {
+  request?.abort();
+  clearResult();
+  setLoading("");
+  byId("file-text").textContent = file.name;
+  if (file.size > MAX_BYTES) {
+    return showProblem("upload-problem", "This file is larger than 5 MB. Please upload a smaller PDF.");
+  }
+  const data = new FormData();
+  data.append("file", file);
+  setLoading("Reading your letter...");
+  try {
+    letter = await send("/decode", { body: data });
+    setLoading("");
+    fillForm(letter.salary);
+    byId("drop").classList.add("done");
+    byId("file-label").textContent = "Choose another letter";
+    showResult(letter.in_hand, letter.salary, letter.flags, letter.warnings, [], letter.stated_pay);
+  } catch (error) {
+    if (error.name === "AbortError") return;  // a newer request has taken over
+    setLoading("");
+    showProblem("upload-problem", error.message);
+  }
+}
+
+async function recalculate(event) {
+  event.preventDefault();
+  showProblem("form-problem", "");
+  const salary = readForm();
+  if (!salary) return;
+  setLoading("Calculating...");
+  try {
+    const result = await send("/calculate", { headers: { "Content-Type": "application/json" }, body: JSON.stringify(salary) });
+    setLoading("");
+    // Only the variable-pay flag depends on the figures. The clause flags from the letter stay.
+    const clauseFlags = letter ? letter.flags.filter((flag) => flag.type !== "variable") : [];
+    const earlier = letter ? letter.warnings.filter((text) => !result.warnings.includes(text) && !SETTLED.test(text)) : [];
+    showResult(result.in_hand, salary, [...result.flags, ...clauseFlags], result.warnings, earlier);
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    setLoading("");
+    showProblem("form-problem", error.message);
+  }
+}
+
+// ---------- showing the result ----------
+
+function clearResult() {
+  letter = null;
+  for (const id of ["answer", "flag-section", "note-section"]) byId(id).hidden = true;
+  showProblem("upload-problem", "");
+  showProblem("form-problem", "");
+  byId("drop").classList.remove("done");
+  byId("file-label").textContent = "Choose your offer letter";
+  fillForm({});
+  byId("calculate").textContent = "Calculate";
+  byId("figures").open = false;
+}
+
+function showResult(inHand, salary, flags, warnings, earlierWarnings, statedPay = []) {
+  const estimated = !inHand && statedPay.length > 0;  // the letter states a pay, but no CTC or break-up
+  const title = inHand || estimated ? "Your monthly pay" : "Please check the salary figures";
+  byId("answer-title").textContent = title;
+  const offer = letter ? [letter.role, letter.company].filter(Boolean).join(" at ") : "Based on the figures you typed.";
+  byId("offer").textContent = offer.charAt(0).toUpperCase() + offer.slice(1);
+  byId("review").hidden = Boolean(inHand) || estimated;
+  byId("stated").hidden = !estimated;
+  byId("stated").replaceChildren(...(estimated ? statedPay.map(statedPayCard) : []));
+  byId("money").hidden = !inHand;
+  if (inHand) showMoney(inHand, salary);
+  showFlags(flags);
+  showNotes(warnings, earlierWarnings);
+  arrangeSections(!inHand && !estimated);
+  for (const id of ["answer", "flag-section", "note-section"]) byId(id).hidden = false;
+  byId("calculate").textContent = inHand ? "Recalculate" : "Calculate";
+  byId("changed").hidden = true;
+  byId("status").textContent = inHand
+    ? `Done. About ${rupees(inHand.monthly_in_hand)} a month reaches your bank.`
+    : estimated ? `Done. ${statedPay.map((pay) => `${pay.label}: about ${rupees(pay.monthly_in_hand)} a month`).join(". ")}.`
+    : "Done. Some salary figures need your check.";
+  byId("answer-title").focus({ preventScroll: true });
+  byId("answer").scrollIntoView();
+}
+
+// When figures need a check, the reasons and the form come first. Moving the elements keeps the Tab order right.
+function arrangeSections(needsCheck) {
+  const flags = byId("flag-section"), notes = byId("note-section"), form = byId("form-section");
+  byId("answer").after(...(needsCheck ? [notes, form, flags] : [flags, notes, form]));
+  if (needsCheck) byId("figures").open = true;
+}
+
+function showMoney(inHand, salary) {
+  const outside = partsOutsideMonthlyPay(inHand, salary);
+  const deductions = [
+    { label: "Your PF", note: "Saved in your PF account.", amount: inHand.employee_pf, color: "--pf" },
+    { label: "Professional tax", amount: inHand.professional_tax, color: "--pt" },
+    { label: "Income tax", note: "Monthly share of the yearly tax.", amount: inHand.income_tax, color: "--tax" },
+  ];
+  const bank = { label: "Reaches your bank", amount: inHand.monthly_in_hand, color: "--accent", total: true };
+  const segments = [bank, ...(outside ?? []), ...deductions].filter((part) => part.amount > 0);
+  const total = segments.reduce((sum, part) => sum + part.amount, 0);
+  const addsUp = outside !== null && total === inHand.ctc_monthly;
+
+  byId("expected").textContent = rupees(inHand.ctc_monthly);
+  byId("in-hand").textContent = rupees(inHand.monthly_in_hand);
+  byId("gap").textContent = gapSentence(inHand, addsUp);
+  byId("bar").hidden = !addsUp;
+  byId("bar").replaceChildren(...segments.map(barSegment));
+
+  const rows = [{ label: "Monthly pay before deductions", amount: inHand.monthly_gross, total: true }, ...deductions, bank];
+  if (addsUp) rows.unshift({ label: "CTC / 12", amount: inHand.ctc_monthly, total: true }, ...outside);
+  byId("ledger").replaceChildren(...rows.filter((row) => row.total || row.amount > 0).map(ledgerRow));
+}
+
+// One stated pay, such as "Training Phase", with what reaches the bank without PF and with PF.
+function statedPayCard(pay) {
+  const card = make("div", "", "panel stated-pay"), compare = make("div", "", "compare");
+  const side = (className, title, amount, note) => {
+    const box = make("div", "", className);
+    box.append(make("p", title), make("p", rupees(amount), "figure number"), make("p", note, "small"));
+    return box;
+  };
+  compare.append(
+    side("expect", "What the letter says", pay.monthly_gross, "a month, before deductions"),
+    side("bank", "What reaches your bank", pay.monthly_in_hand, "a month, if no PF is deducted"),
+  );
+  const rows = make("tbody"), table = make("table", "", "ledger");
+  const deductions = [{ label: "Professional tax", amount: pay.professional_tax }, { label: "Income tax", amount: pay.income_tax }];
+  rows.append(
+    ...deductions.filter((row) => row.amount > 0).map(ledgerRow),
+    ledgerRow({ label: "If PF is also deducted", note: `The lowest it should be, with the most PF (${rupees(pay.most_pf)}).`,
+                amount: pay.in_hand_with_pf, total: true }),
+  );
+  table.append(rows);
+  const quote = make("blockquote", `“${pay.quote}”`);
+  quote.append(make("footer", `Your letter, page ${pay.page}`));
+  card.append(make("h3", pay.label), compare, table, quote);
+  return card;
+}
+
+function gapSentence(inHand, addsUp) {
+  const gap = inHand.ctc_monthly - inHand.monthly_in_hand;
+  if (!addsUp) return "The salary parts do not add up to the CTC, so we cannot show where all of the difference goes.";
+  if (gap === 0) return "All of the CTC reaches your bank.";
+  const percent = Math.round(gap * 100 / inHand.ctc_monthly);
+  return `${rupees(gap)} a month (${percent < 1 ? "under 1" : percent}% of the CTC) does not reach your bank. Here is where it goes.`;
+}
+
+// Splits "CTC / 12 minus monthly pay" into its parts. Gives null if the figures do not explain it.
+function partsOutsideMonthlyPay(inHand, salary) {
+  const monthly = (...names) => Math.round(names.reduce((sum, name) => sum + (salary[name] ?? 0), 0) / 12);
+  const benefits = { label: "Employer PF and benefits", note: "Paid by the company for PF, gratuity and insurance.",
+                     amount: monthly("employer_pf", "gratuity", "insurance"), color: "--benefits" };
+  const variable = { label: "Variable pay", note: "Paid later, and not guaranteed.", amount: monthly("variable"), color: "--variable" };
+  const joining = { label: "Joining bonus", note: "Paid once. This letter counts it in the CTC.", amount: monthly("joining_bonus"), color: "--joining" };
+  const target = inHand.ctc_monthly - inHand.monthly_gross;
+
+  // First without the joining bonus, as it is usually paid on top of the CTC.
+  for (const parts of [[benefits, variable], [benefits, variable, joining]]) {
+    const used = parts.filter((part) => part.amount > 0);
+    const difference = target - used.reduce((sum, part) => sum + part.amount, 0);
+    if (difference === 0) return used;
+    if (used.length && Math.abs(difference) <= ROUNDING) {
+      const largest = used.reduce((a, b) => (b.amount > a.amount ? b : a));
+      largest.amount += difference;
+      return used;
+    }
+  }
+  return null;
+}
+
+function barSegment(part, index) {
+  const segment = make("span");
+  segment.style.flexGrow = part.amount;
+  segment.style.background = `var(${part.color})`;
+  segment.title = `${part.label}: ${rupees(part.amount)} a month`;
+  segment.dataset.label = part.label;
+  segment.onmouseenter = () => pointAt(part.label);
+  segment.onmouseleave = () => pointAt(null);
+  return segment;
+}
+
+function ledgerRow(row) {
+  const line = make("tr", "", row.total ? "total" : "");
+  const head = make("th");
+  head.scope = "row";
+  const name = make("span", row.total ? row.label : `Less: ${row.label}`);
+  if (row.color) {
+    const key = make("i");
+    key.style.background = `var(${row.color})`;
+    name.className = "key";
+    name.prepend(key);
+    line.onmouseenter = () => pointAt(row.label);
+    line.onmouseleave = () => pointAt(null);
+  }
+  head.append(name);
+  if (row.note) name.append(make("span", row.note, "small soft"));
+  line.append(head, make("td", rupees(row.amount), "number"));
+  return line;
+}
+
+// Highlights one part of the bar while the mouse is on it or on its row.
+function pointAt(label) {
+  byId("bar").classList.toggle("pointing", label !== null);
+  for (const segment of byId("bar").children) segment.classList.toggle("on", segment.dataset.label === label);
+}
+
+function showFlags(flags) {
+  const order = Object.keys(SEVERITY);
+  const sorted = [...flags].sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
+  byId("flags").replaceChildren(...sorted.map(flagCard));
+  const clauses = flags.some((flag) => flag.type !== "variable");
+  byId("no-flags").textContent = !letter ? "No letter was read, so clauses were not checked. Upload the PDF to check them."
+    : clauses ? "" : "We found no bond, notice period or transfer clause. Unusual wording can be missed, so please look for them yourself.";
+  byId("no-flags").style.marginTop = flags.length ? "1rem" : "0";
+}
+
+function flagCard(flag) {
+  const card = make("li", "", "flag"), text = make("div");
+  text.append(make("h3", FLAG_TITLES[flag.type]), make("p", flag.message));
+  if (flag.quote) {
+    const quote = make("blockquote", `“${flag.quote}”`);
+    if (flag.page) quote.append(make("footer", `Your letter, page ${flag.page}`));
+    text.append(quote);
+  }
+  card.append(make("span", SEVERITY[flag.severity], `severity ${flag.severity}`), text);
+  return card;
+}
+
+function showNotes(warnings, earlierWarnings) {
+  byId("notes").replaceChildren(...warnings.map((text) => make("li", text)));
+  byId("letter-notes").replaceChildren(...earlierWarnings.map((text) => make("li", text)));
+  byId("letter-notes-box").hidden = earlierWarnings.length === 0;
+}
+
+// ---------- the form ----------
+
+function buildForm() {
+  for (const field of FIELDS) {
+    const box = make("div"), input = make("input"), label = make("label", field.label + (field.required ? " (required)" : ""));
+    const shell = make("div", "", "input"), hint = make("div", "", "small soft"), error = make("div", "", "small field-error");
+    input.id = input.name = field.name;
+    input.inputMode = "numeric";
+    input.autocomplete = "off";
+    input.required = Boolean(field.required);
+    label.htmlFor = field.name;
+    const unit = make("span", field.unit ?? "a year");
+    unit.id = `${field.name}-unit`;
+    hint.id = `${field.name}-hint`;
+    error.id = `${field.name}-error`;
+    input.setAttribute("aria-describedby", `${unit.id} ${hint.id} ${error.id}`);
+    shell.append(make("span", "₹"), input, unit);
+    box.append(label, shell, hint, error);
+    byId("fields").append(box);
+    input.addEventListener("input", () => { showFieldError(field.name, ""); showHint(field); byId("changed").hidden = byId("answer").hidden; });
+    input.addEventListener("blur", () => { const amount = readAmount(input.value); if (amount !== null) input.value = amount.toLocaleString("en-IN"); });
+    showHint(field);
+  }
+}
+
+// Shows the same amount per month, so that a monthly figure typed by mistake is easy to notice.
+function showHint(field) {
+  const amount = readAmount(byId(field.name).value);
+  const perMonth = amount && !field.unit ? `That is ${rupees(Math.round(amount / 12))} a month. ` : "";
+  byId(`${field.name}-hint`).textContent = perMonth + (field.hint ?? "");
+}
+
+// Reads "3,00,000" or "₹ 300000". Gives null for anything that is not a whole number.
+function readAmount(text) {
+  const digits = text.replace(/[₹,\s]/g, "");
+  return /^\d{1,15}$/.test(digits) ? Number(digits) : null;
+}
+
+function fillForm(salary) {
+  for (const field of FIELDS) {
+    byId(field.name).value = salary[field.name]?.toLocaleString("en-IN") ?? "";
+    showFieldError(field.name, "");
+    showHint(field);
+  }
+  byId("changed").hidden = true;
+  byId("form-hint").textContent = letter?.stated_pay?.length ? "Your letter has no break-up. If HR gives you one, enter it here for an exact figure."
+    : letter ? "Filled in from your letter. Correct anything that looks wrong." : "No PDF at hand? Type the figures yourself.";
+}
+
+function showFieldError(name, text) {
+  byId(`${name}-error`).textContent = text;
+  byId(name).setAttribute("aria-invalid", String(Boolean(text)));
+  byId(name).parentElement.classList.toggle("wrong", Boolean(text));
+}
+
+// Gives the yearly figures, or null after marking the fields to correct.
+function readForm() {
+  const salary = {};
+  let firstWrong = null;
+  for (const field of FIELDS) {
+    const text = byId(field.name).value.trim();
+    if (!text && !field.required) continue;  // blank is 0, or "estimate it" for your own PF
+    const amount = readAmount(text);
+    let error = "";
+    if (amount === null) error = "Enter a whole number of rupees, such as 3,00,000.";
+    else if (field.required && amount === 0) error = "This must be more than 0.";
+    else if (amount > MAX_AMOUNT) error = "This is more than ₹100 crore. Please check it.";
+    showFieldError(field.name, error);
+    if (error) firstWrong ??= byId(field.name);
+    salary[field.name] = amount;
+  }
+  firstWrong?.focus();
+  return firstWrong ? null : salary;
+}
+
+// ---------- events ----------
+
+byId("file").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  if (file) decodeFile(file).finally(() => { event.target.value = ""; });  // so the same file can be chosen again
+});
+
+// Listen on the whole page: a PDF dropped beside the box would otherwise open in the browser.
+document.addEventListener("dragover", (event) => { event.preventDefault(); byId("drop").classList.add("over"); });
+document.addEventListener("dragleave", (event) => { if (!event.relatedTarget) byId("drop").classList.remove("over"); });
+document.addEventListener("drop", (event) => {
+  event.preventDefault();
+  byId("drop").classList.remove("over");
+  const files = event.dataTransfer.files;
+  if (files.length === 1) return decodeFile(files[0]);
+  request?.abort();
+  setLoading("");
+  clearResult();
+  byId("file-text").textContent = "or drop the PDF here";
+  showProblem("upload-problem", "Please drop one PDF file.");
+});
+byId("form").addEventListener("submit", recalculate);
+buildForm();
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "financial_year": "2026-27",
+  "pf": {
+    "rate_percent": 12,
+    "monthly_ceiling": 25000,
+    "ceiling_changed_on": "17 Sep 2026",
+    "old_monthly_ceiling": 15000,
+    "old_ceiling_yearly_employer_pf": 21600
+  },
+  "professional_tax": {
+    "state": "Karnataka",
+    "monthly_gross_from": 25000,
+    "monthly_amount": 200,
+    "february_amount": 300
+  },
+  "income_tax": {
+    "standard_deduction": 75000,
+    "slabs": [
+      {"from": 0, "to": 400000, "rate_percent": 0},
+      {"from": 400000, "to": 800000, "rate_percent": 5},
+      {"from": 800000, "to": 1200000, "rate_percent": 10},
+      {"from": 1200000, "to": 1600000, "rate_percent": 15},
+      {"from": 1600000, "to": 2000000, "rate_percent": 20},
+      {"from": 2000000, "to": 2400000, "rate_percent": 25},
+      {"from": 2400000, "to": null, "rate_percent": 30}
+    ],
+    "rebate_limit": 1200000,
+    "cess_percent": 4,
+    "surcharge_above": 5000000
+  },
+  "low_ctc_below": 100000,
+  "total_check": {"tolerance_percent": 1},
+  "notice": {"high_above_days": 90, "warning_above_days": 60, "days_per_month": 30},
+  "bond": {"high_above_months": 12},
+  "variable": {"high_above_percent": 20, "warning_above_percent": 10}
+}
