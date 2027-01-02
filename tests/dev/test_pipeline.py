@@ -37,6 +37,13 @@ EXPECTED = {
         "bond": ("high", 1, "Should you choose to leave within eighteen (18) months"),
         "relocation": ("warning", 1, "You will be based in Bengaluru"),
     }),
+    # Gross 9,48,912 / 12 = 79,076; less PF 3,000 and professional tax 200; no income tax below 12 lakh.
+    "8_every_detail.pdf": ("Marigold Byteworks Private Limited", "Senior Test Engineer", 100000, 75876, {
+        "variable": ("warning", None, ""),
+        "notice": ("warning", 2, "The notice period will be 90 days"),
+        "bond": ("high", 1, "If you leave before completing the service bond"),
+        "relocation": ("warning", 2, "You may be transferred to any office"),
+    }),
 }
 
 

@@ -324,6 +324,43 @@ def letter_that_does_not_add_up() -> Letter:
     return letter
 
 
+def letter_with_every_detail() -> Letter:
+    """One letter with every salary part and every clause that the app looks for."""
+    company = "Marigold Byteworks Private Limited"
+    letter = opening(company, "4th Floor, Juniper Tech Park, Bengaluru 560103", "4 January 2027",
+                     "Aarohi Velankar", "Senior Test Engineer")
+    letter.paragraph("Your annual CTC will be ₹12,00,000. The break-up is given below. Variable pay depends on your "
+                     "performance and is paid once a year.")
+    letter.heading("Annual salary structure")
+    letter.table([
+        ["Component", "Amount (₹ per annum)"],
+        ["Basic Pay", "4,80,000"],
+        ["House Rent Allowance", "1,92,000"],
+        ["Special Allowance", "2,40,912"],
+        ["Conveyance Allowance", "24,000"],
+        ["Medical Allowance", "12,000"],
+        ["Employer PF", "36,000"],
+        ["Gratuity", "23,088"],
+        ["Group Insurance", "12,000"],
+        ["Variable Pay", "1,80,000"],
+        ["Total CTC", "12,00,000"],
+    ], [300, 175])
+    letter.heading("Deductions from your salary")
+    letter.table([["Deduction", "Amount (₹ per annum)"], ["Employee PF", "36,000"]], [300, 175])
+    letter.heading("One-time payment")
+    letter.table([["Payment", "Amount (₹)"], ["Joining Bonus", "1,00,000"]], [300, 175])
+    letter.heading("Service bond")
+    letter.paragraph("If you leave before completing the service bond of 24 months, you will have to pay the company "
+                     "Rs. 1,00,000.")
+    letter.heading("Notice period")
+    letter.paragraph("The notice period will be 90 days from either side.")
+    letter.heading("Transfer")
+    letter.paragraph("You may be transferred to any office of the company in India.")
+    closing(letter, "Devika Sorenson", "Head of People", company)
+    letter.paragraph("Sample letter for testing. This company and these people are made up.")
+    return letter
+
+
 def save_scanned_copy(source: str, name: str) -> None:
     """Turn a letter into pictures of its pages, like a scanner does, so it has no text."""
     scan = pymupdf.open()
@@ -343,6 +380,7 @@ def main() -> None:
     letter_5().save("5_higher_salary.pdf")
     letter_that_does_not_add_up().save("6_does_not_add_up.pdf")
     save_scanned_copy("1_yearly_table.pdf", "7_scanned.pdf")
+    letter_with_every_detail().save("8_every_detail.pdf")
 
 
 if __name__ == "__main__":
